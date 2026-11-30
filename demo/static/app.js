@@ -455,11 +455,13 @@
         samToggleLabel.title = status.sam_error || "SAM không khả dụng";
       }
 
+      const ckptDisplay = status.checkpoint_label || status.checkpoint;
+      const samTag = (status.sam_model_type || "vit_b").toUpperCase().replace("_", "-");
       statusPills.innerHTML = `
-        <span class="pill pill-ok">ResNet-101 (${status.checkpoint})</span>
+        <span class="pill pill-ok">ResNet-101 · ${ckptDisplay}</span>
         <span class="pill pill-ok">Device: ${status.device.toUpperCase()}</span>
         <span class="pill ${samAvailable ? "pill-ok" : "pill-warn"}">
-          SAM ViT-B: ${samAvailable ? "Sẵn sàng" : "Không khả dụng"}
+          SAM ${samTag}: ${samAvailable ? "Sẵn sàng" : "Không khả dụng"}
         </span>
       `;
     } catch (err) {

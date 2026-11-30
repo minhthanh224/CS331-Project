@@ -3,256 +3,544 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ResNet-101 WSSS Demo — Phân loại &amp; Phân đoạn ảnh</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <title>WSSS Web Demo (Plain HTML)</title>
 </head>
 <body>
-  <div class="app-shell">
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-badge">R101</div>
-        <div>
-          <h1>ResNet-101 WSSS Web Demo</h1>
-          <p class="subtitle">Multi-label Classification · CAM / LayerCAM · DenseCRF · SAM (ViT-B)</p>
-        </div>
-      </div>
-      <div class="status-pills" id="statusPills">
-        <span class="pill pill-muted">Đang kiểm tra mô hình...</span>
-      </div>
-    </header>
+  <h1>WSSS Web Demo — S2C (ResNet-101 + DeepLabV3) vs ToCo (ViT)</h1>
 
-    <main class="main-grid">
-      <!-- Left column: Upload & Controls -->
-      <aside class="sidebar">
-        <section class="card">
-          <h2 class="card-title">1. Chọn hoặc kéo thả ảnh</h2>
-          <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="Chọn hoặc kéo thả ảnh vào đây">
-            <input type="file" id="fileInput" accept="image/*" hidden />
-            <div class="drop-icon" aria-hidden="true">
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="17 8 12 3 7 8" />
-                <line x1="12" y1="3" x2="12" y2="15" />
-              </svg>
-            </div>
-            <p class="drop-primary">Kéo thả ảnh mới vào đây</p>
-            <p class="drop-secondary">hoặc <span class="link-like">nhấn để chọn tệp</span> · Hỗ trợ dán ảnh (<kbd>Ctrl+V</kbd>)</p>
-            <p class="drop-hint">JPG, PNG, WEBP (tối đa 20 MB)</p>
-          </div>
+  <hr />
 
-          <div id="previewBar" class="preview-bar hidden">
-            <img id="previewThumb" alt="Ảnh đã chọn" />
-            <div class="preview-meta">
-              <div id="previewName" class="preview-name">image.jpg</div>
-              <div id="previewInfo" class="preview-info">—</div>
-            </div>
-            <button type="button" id="clearBtn" class="btn-icon" title="Chọn ảnh khác">✕</button>
-          </div>
-
-          <div id="samplesWrap" class="samples-wrap hidden">
-            <div class="samples-label">Hoặc thử nhanh ảnh mẫu Pascal VOC:</div>
-            <div id="samplesGrid" class="samples-grid"></div>
-          </div>
-        </section>
-
-        <section class="card">
-          <h2 class="card-title">2. Tham số suy luận</h2>
-
-          <div class="control-group">
-            <label class="control-label">Phương pháp CAM</label>
-            <div class="segmented" id="camMethodGroup">
-              <button type="button" class="seg-btn active" data-method="cam">Vanilla CAM</button>
-              <button type="button" class="seg-btn" data-method="layercam">LayerCAM</button>
-            </div>
-          </div>
-
-          <div class="control-group">
-            <div class="label-row">
-              <label for="clsThreshold">Ngưỡng phân loại (cls_threshold)</label>
-              <span id="clsThresholdVal" class="val-badge">0.50</span>
-            </div>
-            <input type="range" id="clsThreshold" min="0.05" max="0.95" step="0.05" value="0.50" />
-          </div>
-
-          <div class="control-group">
-            <div class="label-row">
-              <label for="camThreshold">Ngưỡng CAM (cam_threshold)</label>
-              <span id="camThresholdVal" class="val-badge">0.25</span>
-            </div>
-            <input type="range" id="camThreshold" min="0.05" max="0.85" step="0.05" value="0.25" />
-          </div>
-
-          <div class="control-group">
-            <div class="label-row">
-              <label for="crfAlpha">DenseCRF alpha</label>
-              <span id="crfAlphaVal" class="val-badge">2.0</span>
-            </div>
-            <input type="range" id="crfAlpha" min="0.5" max="8.0" step="0.5" value="2.0" />
-          </div>
-
-          <div class="toggles">
-            <label class="toggle-item">
-              <input type="checkbox" id="useTta" />
-              <span>Multi-scale + Flip TTA (0.75, 1.0, 1.25)</span>
-            </label>
-            <label class="toggle-item">
-              <input type="checkbox" id="useCrf" checked />
-              <span>Bật hậu xử lý DenseCRF</span>
-            </label>
-            <label class="toggle-item" id="samToggleLabel">
-              <input type="checkbox" id="useSam" checked />
-              <span>Bật tinh chỉnh SAM (ViT-B)</span>
-            </label>
-          </div>
-
-          <button type="button" id="runBtn" class="btn-primary" disabled>
-            <span id="runBtnText">Phân tích ảnh với ResNet-101</span>
-          </button>
-        </section>
-      </aside>
-
-      <!-- Right column: Results -->
-      <section class="results-col">
-        <div id="emptyState" class="card empty-state">
-          <div class="empty-art">🖼️</div>
-          <h3>Chưa có ảnh nào được phân tích</h3>
-          <p>Hãy kéo thả hoặc chọn một ảnh bất kỳ ở khung bên trái. Hệ thống sẽ dùng <strong>ResNet-101</strong> để nhận diện các đối tượng thuộc 20 lớp Pascal VOC, sinh bản đồ kích hoạt (CAM / LayerCAM) và tạo pseudo-mask phân đoạn.</p>
-        </div>
-
-        <div id="loadingBanner" class="card loading-banner hidden">
-          <div class="spinner"></div>
-          <div>
-            <div class="loading-title">Đang chạy ResNet-101 &amp; tạo bản đồ phân đoạn...</div>
-            <div class="loading-sub">Lần đầu nạp trọng số có thể mất 1–2 giây.</div>
-          </div>
-        </div>
-
-        <div id="errorBanner" class="card error-banner hidden"></div>
-
-        <div id="resultsContainer" class="results-stack hidden">
-          <!-- Classification summary -->
-          <section class="card">
-            <div class="card-header-row">
-              <div>
-                <h2 class="card-title">Kết quả nhận diện lớp (ResNet-101 Multi-label)</h2>
-                <p id="clsSubtitle" class="card-sub"></p>
-              </div>
-              <div id="timingBadges" class="timing-badges"></div>
-            </div>
-
-            <div id="activePills" class="active-pills"></div>
-
-            <details class="all-probs-details">
-              <summary>Xem xác suất toàn bộ 20 lớp Pascal VOC</summary>
-              <div id="allProbsList" class="probs-grid"></div>
-            </details>
-          </section>
-
-          <!-- Visual comparison -->
-          <section class="card">
-            <div class="card-header-row">
-              <div>
-                <h2 class="card-title">Trực quan hóa Heatmap &amp; Pseudo-Mask</h2>
-                <p class="card-sub">Nhấn vào từng khung ảnh để phóng to. Dùng thanh trượt bên phải để chỉnh độ mờ lớp phủ mask.</p>
-              </div>
-              <div class="overlay-controls">
-                <label class="inline-range">
-                  <span>Độ mờ Mask: <strong id="maskOpacityVal">65%</strong></span>
-                  <input type="range" id="maskOpacity" min="0.1" max="1.0" step="0.05" value="0.65" />
-                </label>
-                <label class="toggle-chip">
-                  <input type="checkbox" id="pureMaskMode" />
-                  <span>Chỉ hiện Mask</span>
-                </label>
-              </div>
-            </div>
-
-            <div id="perClassSelector" class="per-class-bar hidden">
-              <span class="per-class-label">Heatmap CAM theo lớp:</span>
-              <div id="perClassButtons" class="per-class-buttons"></div>
-            </div>
-
-            <div class="visual-grid" id="visualGrid">
-              <figure class="vis-card" data-zoom="original">
-                <div class="vis-frame">
-                  <img id="imgOriginal" alt="Ảnh gốc" />
-                </div>
-                <figcaption>
-                  <span>Ảnh gốc</span>
-                  <span id="imgDims" class="cap-meta"></span>
-                </figcaption>
-              </figure>
-
-              <figure class="vis-card" data-zoom="cam">
-                <div class="vis-frame">
-                  <img id="imgCam" alt="CAM Heatmap Overlay" />
-                </div>
-                <figcaption>
-                  <span id="camCaption">CAM Overlay (Max)</span>
-                  <span class="cap-meta" id="camMethodTag">CAM</span>
-                </figcaption>
-              </figure>
-
-              <figure class="vis-card" data-zoom="vanilla">
-                <div class="vis-frame mask-stage">
-                  <img class="stage-base" id="baseVanilla" alt="" />
-                  <img class="stage-mask" id="maskVanilla" alt="Vanilla CAM Mask" />
-                </div>
-                <figcaption>
-                  <span>Vanilla CAM Mask</span>
-                  <span class="cap-meta">Threshold</span>
-                </figcaption>
-              </figure>
-
-              <figure class="vis-card" id="cardCrf" data-zoom="crf">
-                <div class="vis-frame mask-stage">
-                  <img class="stage-base" id="baseCrf" alt="" />
-                  <img class="stage-mask" id="maskCrf" alt="CAM + DenseCRF Mask" />
-                </div>
-                <figcaption>
-                  <span>CAM + DenseCRF</span>
-                  <span class="cap-meta">Mean-Field</span>
-                </figcaption>
-              </figure>
-
-              <figure class="vis-card" id="cardSam" data-zoom="sam">
-                <div class="vis-frame mask-stage">
-                  <img class="stage-base" id="baseSam" alt="" />
-                  <img class="stage-mask" id="maskSam" alt="CAM + SAM Mask" />
-                </div>
-                <figcaption>
-                  <span>CAM + SAM (ViT-B)</span>
-                  <span class="cap-meta">CC + MultiMask</span>
-                </figcaption>
-              </figure>
-            </div>
-
-            <div class="legend-section">
-              <div class="legend-title">Chú thích màu &amp; Tỷ lệ diện tích đối tượng (theo mask tốt nhất):</div>
-              <div id="legendList" class="legend-list"></div>
-            </div>
-          </section>
-        </div>
-      </section>
-    </main>
-  </div>
-
-  <!-- Lightbox Modal -->
-  <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true">
-    <div class="lightbox-backdrop"></div>
-    <div class="lightbox-body">
-      <div class="lightbox-head">
-        <span id="lightboxTitle">Chi tiết</span>
-        <button type="button" id="lightboxClose" class="btn-icon">✕</button>
-      </div>
-      <div class="lightbox-stage">
-        <img id="lightboxBase" class="hidden" alt="" />
-        <img id="lightboxImg" alt="Phóng to" />
-      </div>
+  <fieldset>
+    <legend>1. Chọn ảnh</legend>
+    <p>
+      <label for="fileInput">Tải ảnh lên (hoặc Ctrl+V để dán):</label>
+      <input type="file" id="fileInput" accept="image/*" />
+    </p>
+    <div id="previewWrap" hidden>
+      <p id="selectedInfo"></p>
+      <img id="previewImg" width="220" alt="Preview ảnh đã chọn" />
     </div>
+    <p id="noFileInfo">Chưa chọn ảnh.</p>
+    <div id="samplesWrap" hidden>
+      <p><strong>Ảnh mẫu VOC:</strong></p>
+      <div id="samplesList"></div>
+    </div>
+  </fieldset>
+
+  <br />
+
+  <fieldset>
+    <legend>2. Tham số suy luận</legend>
+    <p>
+      <label for="camMethod">CAM (S2C):</label>
+      <select id="camMethod">
+        <option value="cam" selected>Vanilla CAM</option>
+        <option value="layercam">LayerCAM</option>
+      </select>
+      &nbsp;&nbsp;
+      <label for="clsThreshold">cls_threshold:</label>
+      <input type="number" id="clsThreshold" min="0.05" max="0.95" step="0.01" value="0.38" />
+      &nbsp;&nbsp;
+      <label for="camThreshold">cam_threshold:</label>
+      <input type="number" id="camThreshold" min="0.05" max="0.90" step="0.05" value="0.50" />
+    </p>
+    <p>
+      <label><input type="checkbox" id="useTta" checked /> Multi-scale + Flip TTA (S2C &amp; DeepLabV3)</label>
+      &nbsp;&nbsp;
+      <label><input type="checkbox" id="useSam" checked /> SAM (ViT-B)</label>
+      &nbsp;&nbsp;
+      <label><input type="checkbox" id="useDeeplab" checked /> DeepLabV3 (S2C Stage 2)</label>
+      &nbsp;&nbsp;
+      <label><input type="checkbox" id="useToco" checked /> ToCo ViT (DeiT-B + SAM ViT-L + Guard)</label>
+    </p>
+    <p>
+      <button type="button" id="runBtn" disabled>Chạy suy luận</button>
+      <span id="loadingText"></span>
+    </p>
+    <p id="errorText" hidden></p>
+  </fieldset>
+
+  <div id="resultsSection" hidden>
+    <hr />
+    <h2>3. Kết quả so sánh S2C vs ToCo</h2>
+    <p id="s2cSummaryText"></p>
+    <p id="tocoSummaryText" hidden></p>
+    <p id="tocoErrorText" hidden></p>
+    <p id="timingText"></p>
+
+    <details>
+      <summary>Xem xác suất 20 lớp Pascal VOC (ResNet-101 S2C)</summary>
+      <br />
+      <table border="1" cellpadding="4" cellspacing="0">
+        <thead>
+          <tr>
+            <th>Lớp</th>
+            <th>Xác suất</th>
+            <th>Trạng thái</th>
+          </tr>
+        </thead>
+        <tbody id="probsTableBody"></tbody>
+      </table>
+    </details>
+
+    <p>
+      <label for="perClassCamSelect">Hiển thị CAM theo lớp (S2C):</label>
+      <select id="perClassCamSelect"></select>
+    </p>
+
+    <table border="1" cellpadding="6" cellspacing="0">
+      <thead>
+        <tr>
+          <th>Nhánh</th>
+          <th id="origColHeader">Ảnh gốc</th>
+          <th id="camHeader">CAM Overlay</th>
+          <th>CAM Mask</th>
+          <th>CAM + SAM</th>
+          <th>Kết quả cuối<br />(DeepLabV3 / Recall Guard)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th>S2C<br />(ResNet-101)</th>
+          <td id="origCell" rowspan="2" align="center" valign="middle">
+            <img id="imgOriginal" width="200" alt="Ảnh gốc" />
+            <div id="gtInlineWrap" hidden>
+              <hr />
+              <div><strong>Ground Truth (VOC)</strong></div>
+              <img id="imgGtInline" width="200" alt="Ground Truth VOC" />
+            </div>
+          </td>
+          <td align="center"><img id="imgCam" width="200" alt="S2C CAM Overlay" /></td>
+          <td align="center">
+            <img id="imgVanilla" width="200" alt="S2C Vanilla CAM Mask" />
+            <div id="miouS2cCam"></div>
+          </td>
+          <td align="center">
+            <img id="imgSam" width="200" alt="S2C SAM Mask" />
+            <span id="samOffText" hidden>(Tắt)</span>
+            <div id="miouS2cSam"></div>
+          </td>
+          <td align="center">
+            <img id="imgDeeplab" width="200" alt="S2C DeepLabV3 Mask" />
+            <span id="deeplabOffText" hidden>(Tắt)</span>
+            <div id="miouS2cDeeplab"></div>
+          </td>
+        </tr>
+        <tr id="tocoRow">
+          <th>ToCo<br />(DeiT-Base)</th>
+          <td id="gtCell" align="center" hidden>
+            <div><strong>Ground Truth (VOC)</strong></div>
+            <img id="imgGt" width="200" alt="Ground Truth VOC" />
+          </td>
+          <td align="center"><img id="imgTocoCamOverlay" width="200" alt="ToCo CAM Overlay" /></td>
+          <td align="center">
+            <img id="imgTocoCam" width="200" alt="ToCo CAM Mask" />
+            <div id="miouTocoCam"></div>
+          </td>
+          <td align="center">
+            <img id="imgTocoSamScore" width="200" alt="ToCo SAM-score Mask" />
+            <div id="miouTocoSamScore"></div>
+          </td>
+          <td align="center">
+            <img id="imgTocoGuard" width="200" alt="ToCo Recall Guard Mask" />
+            <div id="miouTocoGuard"></div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p id="gtLegendRow" hidden><strong>Ground Truth (VOC):</strong> <span id="gtLegendText"></span></p>
+    <p><strong>Tỷ lệ diện tích đối tượng (S2C):</strong> <span id="legendText"></span></p>
+    <p id="tocoLegendRow" hidden><strong>Tỷ lệ diện tích đối tượng (ToCo Recall Guard):</strong> <span id="tocoLegendText"></span></p>
   </div>
 
-  <script src="{{ url_for('static', filename='app.js') }}"></script>
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+
+      const fileInput = $("fileInput");
+      const previewWrap = $("previewWrap");
+      const previewImg = $("previewImg");
+      const selectedInfo = $("selectedInfo");
+      const noFileInfo = $("noFileInfo");
+      const samplesWrap = $("samplesWrap");
+      const samplesList = $("samplesList");
+
+      const camMethod = $("camMethod");
+      const clsThreshold = $("clsThreshold");
+      const camThreshold = $("camThreshold");
+      const useTta = $("useTta");
+      const useSam = $("useSam");
+      const useDeeplab = $("useDeeplab");
+      const useToco = $("useToco");
+      const runBtn = $("runBtn");
+      const loadingText = $("loadingText");
+      const errorText = $("errorText");
+
+      const resultsSection = $("resultsSection");
+      const s2cSummaryText = $("s2cSummaryText");
+      const tocoSummaryText = $("tocoSummaryText");
+      const tocoErrorText = $("tocoErrorText");
+      const timingText = $("timingText");
+      const probsTableBody = $("probsTableBody");
+      const perClassCamSelect = $("perClassCamSelect");
+      const camHeader = $("camHeader");
+
+      const origColHeader = $("origColHeader");
+      const origCell = $("origCell");
+      const imgOriginal = $("imgOriginal");
+      const gtInlineWrap = $("gtInlineWrap");
+      const imgGtInline = $("imgGtInline");
+      const gtCell = $("gtCell");
+      const imgGt = $("imgGt");
+      const imgCam = $("imgCam");
+      const imgVanilla = $("imgVanilla");
+      const miouS2cCam = $("miouS2cCam");
+      const imgSam = $("imgSam");
+      const samOffText = $("samOffText");
+      const miouS2cSam = $("miouS2cSam");
+      const imgDeeplab = $("imgDeeplab");
+      const deeplabOffText = $("deeplabOffText");
+      const miouS2cDeeplab = $("miouS2cDeeplab");
+
+      const tocoRow = $("tocoRow");
+      const imgTocoCamOverlay = $("imgTocoCamOverlay");
+      const imgTocoCam = $("imgTocoCam");
+      const miouTocoCam = $("miouTocoCam");
+      const imgTocoSamScore = $("imgTocoSamScore");
+      const miouTocoSamScore = $("miouTocoSamScore");
+      const imgTocoGuard = $("imgTocoGuard");
+      const miouTocoGuard = $("miouTocoGuard");
+
+      const gtLegendRow = $("gtLegendRow");
+      const gtLegendText = $("gtLegendText");
+      const legendText = $("legendText");
+      const tocoLegendRow = $("tocoLegendRow");
+      const tocoLegendText = $("tocoLegendText");
+
+      let selectedFile = null;
+      let previewObjectUrl = null;
+      let samAvailable = true;
+      let deeplabAvailable = true;
+      let tocoAvailable = true;
+      let lastResult = null;
+
+      function showError(msg) {
+        errorText.textContent = "Lỗi: " + msg;
+        errorText.hidden = false;
+      }
+
+      function clearError() {
+        errorText.textContent = "";
+        errorText.hidden = true;
+      }
+
+      function formatMiou(metrics, key) {
+        const m = metrics && metrics[key];
+        return m ? `mIoU: ${m.mIoU.toFixed(2)}% (Fg ${m.fg_mIoU.toFixed(2)}%)` : "";
+      }
+
+      function formatLegend(items) {
+        return items && items.length
+          ? items.map((x) => `${x.name} (${x.pixel_percent}%)`).join(", ")
+          : "Không có vùng foreground.";
+      }
+
+      function selectFile(file, autoRun) {
+        if (!file) return;
+        clearError();
+        selectedFile = file;
+
+        if (previewObjectUrl) {
+          URL.revokeObjectURL(previewObjectUrl);
+        }
+        previewObjectUrl = URL.createObjectURL(file);
+        previewImg.onload = () => {
+          selectedInfo.textContent =
+            `Đã chọn: ${file.name || "pasted.png"} ` +
+            `(${previewImg.naturalWidth}x${previewImg.naturalHeight}, ${(file.size / 1024).toFixed(1)} KB)`;
+        };
+        previewImg.src = previewObjectUrl;
+        selectedInfo.textContent = `Đã chọn: ${file.name || "pasted.png"} (${(file.size / 1024).toFixed(1)} KB)`;
+        previewWrap.hidden = false;
+        noFileInfo.hidden = true;
+
+        runBtn.disabled = false;
+        if (autoRun) runInference();
+      }
+
+      async function runInference() {
+        if (!selectedFile) return;
+        clearError();
+        runBtn.disabled = true;
+        loadingText.textContent = " Đang suy luận (lần đầu chạy ToCo có thể mất ~10s để nạp SAM ViT-L)...";
+
+        const form = new FormData();
+        form.append("image", selectedFile);
+        form.append("cam_method", camMethod.value);
+        form.append("cls_threshold", clsThreshold.value);
+        form.append("cam_threshold", camThreshold.value);
+        form.append("use_tta", useTta.checked ? "true" : "false");
+        form.append("use_crf", "false");
+        form.append("use_sam", (samAvailable && useSam.checked) ? "true" : "false");
+        form.append("use_deeplab", (deeplabAvailable && useDeeplab.checked) ? "true" : "false");
+        form.append("use_toco", (tocoAvailable && useToco.checked) ? "true" : "false");
+
+        try {
+          const res = await fetch("/api/predict", { method: "POST", body: form });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          lastResult = data;
+          renderResults(data);
+        } catch (err) {
+          showError(err.message || "Không thể kết nối máy chủ.");
+        } finally {
+          loadingText.textContent = "";
+          runBtn.disabled = !selectedFile;
+        }
+      }
+
+      function renderResults(data) {
+        resultsSection.hidden = false;
+
+        const probMap = new Map(data.probs.map((p) => [p.name, p.prob]));
+        const activeStr = data.active_classes
+          .map((c) => `${c} (${((probMap.get(c) || 0) * 100).toFixed(1)}%)`)
+          .join(", ");
+
+        const { width, height } = data.image_size;
+        s2cSummaryText.textContent =
+          `S2C (${width}x${height}): ${activeStr}` +
+          (data.fallback_used ? " (fallback top-1)" : "");
+
+        const t = data.timings || {};
+        timingText.textContent =
+          `Thời gian: ` +
+          [
+            t.cls_ms !== undefined ? `Cls ${t.cls_ms} ms` : null,
+            t.cam_ms !== undefined ? `CAM ${t.cam_ms} ms` : null,
+            t.sam_ms !== undefined ? `SAM ${t.sam_ms} ms` : null,
+            t.deeplab_ms !== undefined ? `DeepLabV3 ${t.deeplab_ms} ms` : null,
+            t.toco_ms !== undefined ? `ToCo ${t.toco_ms} ms` : null,
+            t.total_ms !== undefined ? `Tổng ${t.total_ms} ms` : null,
+          ].filter(Boolean).join(" | ");
+
+        probsTableBody.innerHTML = data.probs
+          .map((p) => `
+            <tr>
+              <td>${p.name}</td>
+              <td>${(p.prob * 100).toFixed(1)}%</td>
+              <td>${p.active ? "Active" : "-"}</td>
+            </tr>
+          `)
+          .join("");
+
+        const perClass = data.images.per_class_cams || {};
+        const options = [{ key: "__max__", label: "Tổng hợp (Max)" }].concat(
+          Object.keys(perClass).map((k) => ({ key: k, label: k }))
+        );
+        perClassCamSelect.innerHTML = options
+          .map((o) => `<option value="${o.key}">${o.label}</option>`)
+          .join("");
+
+        imgOriginal.src = data.images.original;
+        imgCam.src = data.images.cam_overlay;
+        camHeader.textContent = `CAM Overlay (${data.cam_method.toUpperCase()})`;
+        imgVanilla.src = data.images.vanilla_mask;
+        miouS2cCam.textContent = formatMiou(data.gt_metrics, "s2c_cam");
+
+        if (data.images.sam_mask) {
+          imgSam.hidden = false;
+          samOffText.hidden = true;
+          imgSam.src = data.images.sam_mask;
+          miouS2cSam.textContent = formatMiou(data.gt_metrics, "s2c_sam");
+        } else {
+          imgSam.hidden = true;
+          imgSam.removeAttribute("src");
+          samOffText.hidden = false;
+          miouS2cSam.textContent = "";
+        }
+
+        if (data.images.deeplab_mask) {
+          imgDeeplab.hidden = false;
+          deeplabOffText.hidden = true;
+          imgDeeplab.src = data.images.deeplab_mask;
+          miouS2cDeeplab.textContent = formatMiou(data.gt_metrics, "s2c_deeplab");
+        } else {
+          imgDeeplab.hidden = true;
+          imgDeeplab.removeAttribute("src");
+          deeplabOffText.hidden = false;
+          miouS2cDeeplab.textContent = "";
+        }
+
+        const legendParts = [];
+        if (data.images.deeplab_mask) {
+          legendParts.push(`DeepLabV3: ${formatLegend(data.deeplab_legend)}`);
+        }
+        if (data.images.sam_mask) {
+          legendParts.push(`SAM: ${formatLegend(data.sam_legend)}`);
+        } else {
+          legendParts.push(formatLegend(data.legend));
+        }
+        legendText.textContent = legendParts.join(" | ");
+
+        const hasGt = Boolean(data.images.gt_mask);
+        if (hasGt) {
+          gtLegendRow.hidden = false;
+          gtLegendText.textContent = `${data.gt_id}: ${formatLegend(data.gt_legend)}`;
+        } else {
+          gtLegendRow.hidden = true;
+          gtLegendText.textContent = "";
+        }
+
+        // ToCo aligned row + optional VOC Ground Truth in Col 2
+        if (data.toco) {
+          tocoRow.hidden = false;
+          tocoErrorText.hidden = true;
+          tocoSummaryText.hidden = false;
+          tocoLegendRow.hidden = false;
+
+          if (hasGt) {
+            origColHeader.textContent = "Ảnh gốc / GT (VOC)";
+            origCell.rowSpan = 1;
+            gtInlineWrap.hidden = true;
+            gtCell.hidden = false;
+            imgGt.src = data.images.gt_mask;
+          } else {
+            origColHeader.textContent = "Ảnh gốc";
+            origCell.rowSpan = 2;
+            gtInlineWrap.hidden = true;
+            gtCell.hidden = true;
+          }
+
+          const decisionsText = (data.toco.decisions || [])
+            .map((d) =>
+              `${d.class_name} (${(d.class_probability * 100).toFixed(1)}%, ` +
+              `Guard=${d.accepted ? "SAM" : "CAM"}, F1=${d.f1.toFixed(2)}, R=${d.recall.toFixed(2)}, P=${d.precision.toFixed(2)})`
+            )
+            .join(" | ");
+          tocoSummaryText.textContent = `ToCo: ${decisionsText || (data.toco.classes || []).join(", ")}`;
+
+          imgTocoCamOverlay.src = data.toco.cam_overlay || data.images.original;
+          imgTocoCam.src = data.toco.cam_mask;
+          imgTocoSamScore.src = data.toco.sam_score_mask;
+          imgTocoGuard.src = data.toco.recall_guard_mask;
+          miouTocoCam.textContent = formatMiou(data.gt_metrics, "toco_cam");
+          miouTocoSamScore.textContent = formatMiou(data.gt_metrics, "toco_sam_score");
+          miouTocoGuard.textContent = formatMiou(data.gt_metrics, "toco_recall_guard");
+          tocoLegendText.textContent = formatLegend(data.toco.legend);
+        } else {
+          origCell.rowSpan = 1;
+          tocoRow.hidden = true;
+          gtCell.hidden = true;
+          tocoSummaryText.hidden = true;
+          tocoLegendRow.hidden = true;
+          if (hasGt) {
+            origColHeader.textContent = "Ảnh gốc / GT (VOC)";
+            gtInlineWrap.hidden = false;
+            imgGtInline.src = data.images.gt_mask;
+          } else {
+            origColHeader.textContent = "Ảnh gốc";
+            gtInlineWrap.hidden = true;
+          }
+          if (data.toco_error) {
+            tocoErrorText.textContent = "Lỗi ToCo: " + data.toco_error;
+            tocoErrorText.hidden = false;
+          } else {
+            tocoErrorText.hidden = true;
+          }
+        }
+      }
+
+      perClassCamSelect.addEventListener("change", () => {
+        if (!lastResult) return;
+        const key = perClassCamSelect.value;
+        if (key === "__max__") {
+          imgCam.src = lastResult.images.cam_overlay;
+          camHeader.textContent = `CAM Overlay (${lastResult.cam_method.toUpperCase()})`;
+        } else {
+          imgCam.src = lastResult.images.per_class_cams[key] || lastResult.images.cam_overlay;
+          camHeader.textContent = `CAM Overlay (${key})`;
+        }
+      });
+
+      fileInput.addEventListener("change", () => {
+        if (fileInput.files && fileInput.files[0]) {
+          selectFile(fileInput.files[0], true);
+        }
+      });
+
+      document.addEventListener("paste", (e) => {
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        for (const item of items) {
+          if (item.type.startsWith("image/")) {
+            const file = item.getAsFile();
+            if (file) {
+              selectFile(file, true);
+              break;
+            }
+          }
+        }
+      });
+
+      runBtn.addEventListener("click", runInference);
+
+      async function init() {
+        try {
+          const res = await fetch("/api/status");
+          const st = await res.json();
+          if (!res.ok) throw new Error(st.error || "Status error");
+
+          samAvailable = Boolean(st.sam_available);
+          if (!samAvailable) {
+            useSam.checked = false;
+            useSam.disabled = true;
+          }
+
+          deeplabAvailable = Boolean(st.deeplab_available);
+          if (!deeplabAvailable) {
+            useDeeplab.checked = false;
+            useDeeplab.disabled = true;
+          }
+
+          tocoAvailable = Boolean(st.toco_available);
+          if (!tocoAvailable) {
+            useToco.checked = false;
+            useToco.disabled = true;
+          }
+        } catch (err) {
+          showError("Lỗi khởi tạo: " + err.message);
+        }
+
+        try {
+          const res = await fetch("/api/samples");
+          const data = await res.json();
+          const samples = data.samples || [];
+          if (samples.length > 0) {
+            samplesWrap.hidden = false;
+            samplesList.innerHTML = samples
+              .map((s) => `<button type="button" data-url="${s.url}" data-name="${s.filename}">${s.filename}</button> `)
+              .join("");
+            samplesList.addEventListener("click", async (e) => {
+              const btn = e.target.closest("button[data-url]");
+              if (!btn) return;
+              try {
+                const r = await fetch(btn.dataset.url);
+                const blob = await r.blob();
+                selectFile(new File([blob], btn.dataset.name, { type: blob.type || "image/jpeg" }), true);
+              } catch (err) {
+                showError(err.message);
+              }
+            });
+          }
+        } catch {
+          // Optional samples
+        }
+      }
+
+      init();
+    })();
+  </script>
 </body>
 </html>
-
